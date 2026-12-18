@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MYND · Estudo bíblico</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Dots&family=Sora:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Paleta de choque MYND (validada pela skill):
+   base 60% #1E150C · tinta 30% #F4EEDF · choque 10% #2F7BFF (azul da logo)
+   tinta/base 15.5:1 · choque/base 4.6:1 · matiz 165° · croma 0.21 vs 0.02 */
+:root{
+  --base:#1E150C; --base-2:#2A1F14; --base-3:#3A2C1E;
+  --tinta:#F4EEDF; --suave:#BDB2A0; --choque:#2F7BFF;
+  --nivel:0; /* volume do áudio (0..1), animado via JS */
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--base);color:var(--tinta);font:16px/1.55 Sora,system-ui,sans-serif;overflow-x:clip}
+.zen{font-family:"Zen Dots",Sora,sans-serif;letter-spacing:.02em}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--choque);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- Fundo com partículas (motion design, canvas) -->
+<canvas id="fundo" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none"></canvas>
+
+<style>
+.app{position:relative;z-index:1;min-height:100%;display:grid;grid-template-rows:auto 1fr auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px clamp(16px,4vw,40px)}
+.marca{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
+.marca svg{width:42px;height:42px}
+.marca b{font-size:24px}
+.marca small{display:block;font:12px Sora,sans-serif;color:var(--suave);letter-spacing:.04em}
+.base-tag{font-size:13px;color:var(--suave);border:1px solid var(--base-3);border-radius:99px;padding:6px 12px}
+@media(max-width:600px){.base-tag{display:none}}
+</style>
+<div class="app">
+<header>
+  <a class="marca" href="#">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <g fill="none" stroke="#2F7BFF" stroke-width="2.2" stroke-linejoin="round">
+        <path d="M32 6 54 18v28L32 58 10 46V18z"/><path d="M10 18l22 12 22-12M32 30v28"/>
+        <path d="M21 12l22 12v22M43 12 21 24v22" opacity=".45"/>
+      </g>
+      <circle cx="32" cy="32" r="7" fill="#2F7BFF"/>
+    </svg>
+    <span><b class="zen">MYND</b><small>Estudo bíblico guiado</small></span>
+  </a>
+  <span class="base-tag">Base: Original Codex Bible · respostas em português</span>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);padding:8px clamp(16px,4vw,40px) 24px;max-width:1280px;width:100%;margin:0 auto;align-items:stretch}
+.palco{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px;min-height:460px}
+h1{font-size:clamp(30px,4.4vw,50px);line-height:1.05;margin:0}
+h1 em{font-style:normal;color:var(--choque)}
+.sub{color:var(--suave);max-width:46ch;margin:0}
+/* Cubo MYND 3D animado: gira em repouso, pulsa com a voz */
+.cena{width:min(300px,62vw);aspect-ratio:1;perspective:900px;position:relative}
+.halo{position:absolute;inset:-12%;border-radius:50%;background:radial-gradient(circle,rgba(47,123,255,calc(.18 + var(--nivel)*.5)) 0%,transparent 62%);transition:background .1s}
+.cubo{position:absolute;inset:22%;transform-style:preserve-3d;animation:gira 14s linear infinite}
+.estado-falando .cubo{animation-duration:5s}
+.estado-ouvindo .cubo{animation-duration:9s}
+.face{position:absolute;inset:0;border:2px solid var(--choque);background:rgba(47,123,255,.04);box-shadow:inset 0 0 24px rgba(47,123,255,.25)}
+.f1{transform:translateZ(calc(var(--l)/2))}.f2{transform:rotateY(180deg) translateZ(calc(var(--l)/2))}
+.f3{transform:rotateY(90deg) translateZ(calc(var(--l)/2))}.f4{transform:rotateY(-90deg) translateZ(calc(var(--l)/2))}
+.f5{transform:rotateX(90deg) translateZ(calc(var(--l)/2))}.f6{transform:rotateX(-90deg) translateZ(calc(var(--l)/2))}
+.esfera{position:absolute;left:50%;top:50%;width:26%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9cc2ff,var(--choque) 55%,#123a8a);transform:translate(-50%,-50%) scale(calc(1 + var(--nivel)*.55));box-shadow:0 0 calc(30px + var(--nivel)*70px) rgba(47,123,255,.8);transition:transform .08s}
+.anel{position:absolute;inset:8%;border-radius:50%;border:1px solid rgba(244,238,223,.14);animation:pulsa 3.2s ease-out infinite}
+.anel:nth-child(3){animation-delay:1.6s}
+@keyframes gira{from{transform:rotateX(-22deg) rotateY(0)}to{transform:rotateX(-22deg) rotateY(360deg)}}
+@keyframes pulsa{from{transform:scale(.8);opacity:.9}to{transform:scale(1.25);opacity:0}}
+.status{font-size:14px;color:var(--suave);min-height:22px}
+.status b{color:var(--tinta);font-weight:600}
+.acoes{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.btn{min-height:48px;padding:12px 22px;border-radius:14px;border:2px solid var(--choque);background:var(--choque);color:#000;font-weight:600;cursor:pointer;transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn.sec{background:transparent;color:var(--tinta);border-color:var(--base-3)}
+.btn.parar{background:transparent;color:var(--tinta);border-color:#e05a4f}
+.btn[hidden]{display:none}
+@media(max-width:860px){main{grid-template-columns:1fr}.palco{min-height:auto;padding-top:8px}}
+</style>
+<main>
+  <section class="palco" id="palco">
+    <div class="cena" id="cena" aria-hidden="true">
+      <div class="halo"></div><div class="anel"></div><div class="anel"></div>
+      <div class="cubo" id="cubo"><div class="face f1"></div><div class="face f2"></div><div class="face f3"></div><div class="face f4"></div><div class="face f5"></div><div class="face f6"></div></div>
+      <div class="esfera"></div>
+    </div>
+    <h1 class="zen">Converse com o <em>Codex</em></h1>
+    <p class="sub">Pergunte por voz ou por texto. O assistente responde só com o que está no Original Codex Bible, traduzido para o português, e cita a página.</p>
+    <div class="acoes">
+      <button class="btn" id="bVoz">Falar por voz</button>
+      <button class="btn sec" id="bTexto">Conversar por texto</button>
+      <button class="btn parar" id="bParar" hidden>Encerrar conversa</button>
+    </div>
+    <div class="status" id="status" role="status">Pronto para começar.</div>
+  </section>
+
+<style>
+.chat{display:flex;flex-direction:column;background:rgba(42,31,20,.82);border:1px solid var(--base-3);border-radius:22px;overflow:hidden;min-height:460px;max-height:calc(100vh - 160px);backdrop-filter:blur(6px)}
+.chat h2{font:600 15px Sora,sans-serif;margin:0;padding:16px 20px;border-bottom:1px solid var(--base-3);display:flex;justify-content:space-between;gap:8px}
+.chat h2 span{color:var(--suave);font-weight:400}
+.msgs{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.m{max-width:86%;padding:11px 15px;border-radius:16px;white-space:pre-wrap;animation:entra .35s ease-out}
+.m.ai{background:var(--base-3);border-bottom-left-radius:4px;align-self:flex-start}
+.m.eu{background:var(--choque);color:#000;border-bottom-right-radius:4px;align-self:flex-end}
+.m.sis{align-self:center;color:var(--suave);font-size:13px;background:none;padding:2px}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.digitando{align-self:flex-start;display:flex;gap:5px;padding:12px 14px}
+.digitando i{width:7px;height:7px;border-radius:50%;background:var(--suave);animation:pul 1s infinite}
+.digitando i:nth-child(2){animation-delay:.15s}.digitando i:nth-child(3){animation-delay:.3s}
+@keyframes pul{50%{opacity:.25;transform:translateY(-3px)}}
+.sugs{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 12px}
+.sugs button{background:none;border:1px solid var(--base-3);color:var(--suave);border-radius:99px;padding:7px 12px;font-size:14px;cursor:pointer}
+.sugs button:hover{border-color:var(--choque);color:var(--tinta)}
+form{display:flex;gap:10px;padding:14px;border-top:1px solid var(--base-3)}
+form input{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--base-3);background:var(--base);padding:0 14px;font-size:16px}
+form button{min-width:48px}
+</style>
+  <section class="chat" aria-label="Conversa">
+    <h2>Conversa <span id="modo">desconectado</span></h2>
+    <div class="msgs" id="msgs">
+      <div class="m ai">Olá! Sou o assistente de estudo da MYND. Respondo somente com base no Original Codex Bible. Escolha falar por voz ou escrever aqui embaixo.</div>
+    </div>
+    <div class="sugs" id="sugs"></div>
+    <form id="form">
+      <input id="entrada" autocomplete="off" placeholder="Pergunte sobre o estudo..." aria-label="Sua pergunta">
+      <button class="btn" type="submit" aria-label="Enviar">➤</button>
+    </form>
+  </section>
+</main>
+
+<style>
+footer{padding:14px clamp(16px,4vw,40px) 22px;color:var(--suave);font-size:13px;text-align:center}
+</style>
+<footer><span class="zen">MYND</span> · Make Your New Dreams · Assistente de estudo; não substitui a orientação de um líder da sua comunidade.</footer>
+</div>
+
+<script type="module">
+// SDK do ElevenLabs só para a conexão (sem widget, sem marca d'água): a interface é toda nossa.
+import { Conversation } from "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.44.0/+esm";
+
+const AGENT_ID = "agent_4501ma5g137se3dbr9dzff4k28zk";
+const $ = id => document.getElementById(id);
+const msgs = $("msgs"), status = $("status"), palco = $("palco");
+let conv = null, modoAtual = null, digitando = null, raf = 0;
+
+const sugestoes = ["O que o livro diz sobre os Magos do Oriente?", "Qual é o objetivo do Original Codex Bible?", "O que o livro explica sobre Mateus 28:19?"];
+$("sugs").innerHTML = sugestoes.map(s => `<button type="button">${s}</button>`).join("");
+$("sugs").addEventListener("click", e => { if (e.target.tagName === "BUTTON") enviar(e.target.textContent); });
+
+function addMsg(texto, quem) {
+  tirarDigitando();
+  const d = document.createElement("div");
+  d.className = "m " + quem; d.textContent = texto;
+  msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+}
+function mostrarDigitando() {
+  if (digitando) return;
+  digitando = document.createElement("div"); digitando.className = "digitando";
+  digitando.innerHTML = "<i></i><i></i><i></i>"; msgs.appendChild(digitando); msgs.scrollTop = msgs.scrollHeight;
+}
+function tirarDigitando() { digitando?.remove(); digitando = null; }
+function setStatus(html) { status.innerHTML = html; }
+function setEstado(e) { palco.className = "palco estado-" + e; }
+
+function botoes(ligado) {
+  $("bVoz").hidden = ligado; $("bTexto").hidden = ligado; $("bParar").hidden = !ligado;
+}
+
+async function iniciar(textOnly) {
+  if (conv) return conv;
+  try {
+    setStatus("Conectando...");
+    if (!textOnly) await navigator.mediaDevices.getUserMedia({ audio: true });
+    conv = await Conversation.startSession({
+      agentId: AGENT_ID,
+      connectionType: textOnly ? "websocket" : "webrtc",
+      textOnly,
+      stripAudioTags: true,
+      overrides: textOnly ? { conversation: { textOnly: true } } : undefined,
+      onConnect: () => { modoAtual = textOnly ? "texto" : "voz"; $("modo").textContent = "conectado por " + modoAtual; botoes(true);
+        setStatus(textOnly ? "<b>Modo texto.</b> Escreva sua pergunta." : "<b>Ouvindo.</b> Pode falar."); if (!textOnly) animarVolume(); },
+      onDisconnect: () => { conv = null; modoAtual = null; $("modo").textContent = "desconectado"; botoes(false); setEstado("parado");
+        setStatus("Conversa encerrada."); cancelAnimationFrame(raf); document.documentElement.style.setProperty("--nivel", 0); tirarDigitando(); },
+      onMessage: ({ message, role, source }) => { const r = role || source; if (!(r === "user" && modoAtual === "texto")) addMsg(message, r === "user" ? "eu" : "ai"); },
+      onModeChange: ({ mode }) => {
+        setEstado(mode === "speaking" ? "falando" : "ouvindo");
+        if (modoAtual === "voz") setStatus(mode === "speaking" ? "<b>Respondendo...</b>" : "<b>Ouvindo.</b> Pode falar.");
+      },
+      onError: (e) => { addMsg("Erro de conexão: " + (e?.message || e), "sis"); }
+    });
+    return conv;
+  } catch (e) {
+    setStatus(textOnly ? "Não foi possível conectar." : "Permita o microfone para falar por voz.");
+    addMsg("Não foi possível iniciar: " + (e?.message || e), "sis");
+    conv = null; return null;
+  }
+}
+
+function animarVolume() {
+  const passo = () => {
+    if (!conv) return;
+    const v = Math.max(conv.getOutputVolume?.() || 0, (conv.getInputVolume?.() || 0) * .6);
+    document.documentElement.style.setProperty("--nivel", Math.min(1, v * 1.6).toFixed(3));
+    raf = requestAnimationFrame(passo);
+  };
+  passo();
+}
+
+async function enviar(texto) {
+  texto = texto.trim(); if (!texto) return;
+  const c = conv || await iniciar(true);
+  if (!c) return;
+  if (!conv || modoAtual === null) await new Promise(r => setTimeout(r, 400));
+  c.sendUserMessage(texto);
+  addMsg(texto, "eu");
+  mostrarDigitando();
+}
+
+$("bVoz").addEventListener("click", () => iniciar(false));
+$("bTexto").addEventListener("click", async () => { await iniciar(true); $("entrada").focus(); });
+$("bParar").addEventListener("click", () => conv?.endSession());
+$("form").addEventListener("submit", e => { e.preventDefault(); const i = $("entrada"); enviar(i.value); i.value = ""; });
+</script>
+
+<script>
+{ // Partículas de luz subindo (motion design de fundo)
+  const cv = document.getElementById("fundo"), ctx = cv.getContext("2d");
+  const reduz = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let W, H, ps = [];
+  const ajusta = () => { W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio; };
+  ajusta(); addEventListener("resize", ajusta);
+  for (let i = 0; i < 70; i++) ps.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.8 + .4, v: Math.random() * .0006 + .0002, a: Math.random() * .5 + .15 });
+  const desenha = () => {
+    ctx.clearRect(0, 0, W, H);
+    const nivel = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nivel")) || 0;
+    for (const p of ps) {
+      p.y -= p.v * (1 + nivel * 6); if (p.y < -0.02) { p.y = 1.02; p.x = Math.random(); }
+      ctx.beginPath(); ctx.arc(p.x * W, p.y * H, p.r * devicePixelRatio, 0, 7);
+      ctx.fillStyle = `rgba(${p.r > 1.6 ? "47,123,255" : "244,238,223"},${p.a})`; ctx.fill();
+    }
+    if (!reduz) requestAnimationFrame(desenha);
+  };
+  desenha();
+  // tamanho das faces do cubo
+  const cubo = document.getElementById("cubo");
+  new ResizeObserver(() => cubo.style.setProperty("--l", cubo.clientWidth + "px")).observe(cubo);
+}
+</script>
+</body>
+</html>
